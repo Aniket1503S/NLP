@@ -1,0 +1,81 @@
+# =========================================
+# PRACTICAL 2: POS TAGGING AND CHUNKING
+# =========================================
+
+# Install spaCy
+!pip install spacy
+
+# Import Libraries
+import spacy
+from spacy import displacy
+
+# Download English Model
+!python -m spacy download en_core_web_sm
+
+# Load Model
+nlp = spacy.load("en_core_web_sm")
+
+# Input Text
+text = """
+The quick brown fox jumps over the lazy dog.
+Artificial Intelligence is transforming the world.
+Students are learning Natural Language Processing.
+"""
+
+# Process Text
+doc = nlp(text)
+
+# -------------------
+# TOKENIZATION
+# -------------------
+
+print("TOKENS:\n")
+
+for token in doc:
+    print(token.text)
+
+# -------------------
+# POS TAGGING
+# -------------------
+
+print("\nPOS TAGGING:\n")
+
+for token in doc:
+    print(f"{token.text} --> {token.pos_}")
+
+# -------------------
+# DETAILED TAGS
+# -------------------
+
+print("\nDETAILED TAGS:\n")
+
+for token in doc:
+    print(f"{token.text} --> {token.tag_}")
+
+# -------------------
+# NOUN CHUNKS
+# -------------------
+
+print("\nNOUN CHUNKS:\n")
+
+for chunk in doc.noun_chunks:
+    print(chunk.text)
+
+# -------------------
+# DEPENDENCY PARSING
+# -------------------
+
+print("\nDEPENDENCY PARSING:\n")
+
+for token in doc:
+    print(f"{token.text} --> {token.dep_} --> {token.head.text}")
+
+# -------------------
+# VISUALIZATION
+# -------------------
+
+# Dependency Visualization
+displacy.render(doc, style="dep", jupyter=True)
+
+# Entity Visualization
+displacy.render(doc, style="ent", jupyter=True)

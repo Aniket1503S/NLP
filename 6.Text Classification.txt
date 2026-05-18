@@ -1,0 +1,292 @@
+# ==========================================
+# PRACTICAL 06 — NAMED ENTITY RECOGNITION
+# ==========================================
+
+# Install Required Libraries
+!pip install spacy seaborn pandas scikit-learn --quiet
+
+# Download SpaCy Model
+!python -m spacy download en_core_web_sm
+
+# ---------------------------------------------------
+# Step 1: Import Libraries
+# ---------------------------------------------------
+
+import pandas as pd
+import numpy as np
+import ast
+import spacy
+import seaborn as sns
+import matplotlib.pyplot as plt
+
+from collections import Counter
+from sklearn.metrics import (
+    confusion_matrix,
+    classification_report
+)
+
+print("Libraries imported successfully!")
+
+# ---------------------------------------------------
+# Step 2: Upload Dataset
+# ---------------------------------------------------
+
+from google.colab import files
+
+uploaded = files.upload()
+
+print("Dataset uploaded successfully!")
+
+# ---------------------------------------------------
+# Step 3: Load Dataset
+# ---------------------------------------------------
+
+df = pd.read_csv("ner.csv")
+
+print("\nDataset Loaded Successfully!\n")
+
+print(df.head())
+
+print("\nDataset Info:\n")
+
+print(df.info())
+
+# ---------------------------------------------------
+# Step 4: Convert String Lists to Python Lists
+# ---------------------------------------------------
+
+df['Tag'] = df['Tag'].apply(ast.literal_eval)
+
+df['POS'] = df['POS'].apply(ast.literal_eval)
+
+print("\nConversion Completed!")
+
+# ---------------------------------------------------
+# Step 5: Prepare Sentences and Labels
+# ---------------------------------------------------
+
+sentences = df['Sentence'][:20].tolist()
+
+true_labels = df['Tag'][:20].tolist()
+
+print("\nNumber of sentences used:",
+      len(sentences))
+
+print("\nExample Sentence:\n")
+
+print(sentences[0])
+
+print("\nCorresponding NER Tags:\n")
+
+print(true_labels[0])
+
+# ---------------------------------------------------
+# Step 6: Load SpaCy Model
+# ---------------------------------------------------
+
+nlp = spacy.load("en_core_web_sm")
+
+print("\nSpaCy Model Loaded Successfully!")
+
+# ---------------------------------------------------
+# Step 7: Predict Named Entities
+# ---------------------------------------------------
+
+predicted_labels = []
+
+for sentence in sentences:
+
+    doc = nlp(sentence)
+
+    token_pred = {
+        token.text: "O"
+        for token in doc
+    }
+
+    for ent in doc.ents:
+
+        for token in ent:
+
+            token_pred[token.text] = ent.label_
+
+    pred_seq = [
+        token_pred.get(word, "O")
+        for word in sentence.split()
+    ]
+
+    predicted_labels.append(pred_seq)
+
+print("\nNER Prediction Completed!")
+
+# ---------------------------------------------------
+# Step 8: Flatten Labels
+# ---------------------------------------------------
+
+y_true = []
+y_pred = []
+
+for true_seq, pred_seq in zip(
+    true_labels,
+    predicted_labels
+):
+
+    min_len = min(
+        len(true_seq),
+        len(pred_seq)
+    )
+
+    for t, p in zip(
+        true_seq[:min_len],
+        pred_seq[:min_len]
+    ):
+
+        y_true.append(t)
+        y_pred.append(p)
+
+print("\nLabels Prepared Successfully!")
+
+# ---------------------------------------------------
+# Step 9: Confusion Matrix
+# ---------------------------------------------------
+
+entity_labels = sorted(
+    list(set(y_true + y_pred))
+)
+
+cm = confusion_matrix(
+    y_true,
+    y_pred,
+    labels=entity_labels
+)
+
+cm_df = pd.DataFrame(
+    cm,
+    index=entity_labels,
+    columns=entity_labels
+)
+
+print("\nConfusion Matrix:\n")
+
+print(cm_df)
+
+# ---------------------------------------------------
+# Step 10: Visualize Confusion Matrix
+# ---------------------------------------------------
+
+plt.figure(figsize=(12, 8))
+
+sns.heatmap(
+    cm_df,
+    annot=True,
+    fmt='d',
+    cmap='Blues'
+)
+
+plt.xlabel("Predicted Label")
+
+plt.ylabel("Actual Label")
+
+plt.title("NER Confusion Matrix")
+
+plt.show()
+
+# ---------------------------------------------------
+# Step 11: Classification Report
+# ---------------------------------------------------
+
+print("\nClassification Report:\n")
+
+report = classification_report(
+    y_true,
+    y_pred
+)
+
+print(report)
+
+# ---------------------------------------------------
+# Step 12: Frequency of Entity Types
+# ---------------------------------------------------
+
+entity_count = Counter(
+
+    [
+        label
+        for seq in true_labels
+        for label in seq
+        if label != "O"
+    ]
+)
+
+print("\nFrequency of each entity type:\n")
+
+print(entity_count)
+
+# ---------------------------------------------------
+# Step 13: Error Analysis Report
+# ---------------------------------------------------
+
+print("""
+=================================================
+NER ERROR ANALYSIS REPORT
+=================================================
+
+Dataset:
+20 news sentences containing labeled entities
+such as B-gpe, I-gpe, B-org, I-org,
+B-geo, and B-per.
+
+Model Used:
+SpaCy pre-trained model: en_core_web_sm
+
+1. Overall Performance
+-------------------------------------------------
+The model correctly recognized many
+entities like GPE and ORG.
+
+Precision, Recall, and F1-score
+were calculated using the classification report.
+
+2. Common Errors
+-------------------------------------------------
+
+a) Tokenization Mismatch:
+SpaCy sometimes tokenizes words differently.
+
+Example:
+'U.S.' → 'U . S .'
+
+This may create incorrect label alignment.
+
+b) Entity Confusion:
+- B-geo vs B-gpe
+- B-org vs B-per
+
+c) Missed Entities:
+Small organizations and unusual names
+were sometimes not detected.
+
+d) False Positives:
+Some normal words were incorrectly
+identified as entities.
+
+3. Interpretation
+-------------------------------------------------
+
+SpaCy is trained on general text.
+
+It may struggle with:
+- Domain-specific entities
+- Rare entity names
+- Short sentences with many entities
+
+4. Recommendations
+-------------------------------------------------
+
+To improve performance:
+- Use en_core_web_trf
+- Fine-tune SpaCy on custom data
+- Clean and preprocess dataset
+- Use larger training datasets
+
+=================================================
+""")

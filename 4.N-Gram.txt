@@ -1,0 +1,303 @@
+# ==========================================
+# PRACTICAL 04 — N-GRAM LANGUAGE MODEL
+# ==========================================
+
+# Import Libraries
+import re
+import math
+import random
+import matplotlib.pyplot as plt
+from collections import defaultdict, Counter
+
+print("Libraries imported successfully!")
+
+# ---------------------------------------------------
+# Step 1: Define Corpus
+# ---------------------------------------------------
+
+corpus = [
+    "I love NLP",
+    "I love AI",
+    "NLP is amazing",
+    "AI is the future",
+    "I love machine learning",
+    "machine learning is part of AI",
+    "NLP and AI are related"
+]
+
+print("\nCorpus:\n")
+
+for i, sentence in enumerate(corpus, 1):
+    print(f"{i}. {sentence}")
+
+# ---------------------------------------------------
+# Step 2: Tokenization
+# ---------------------------------------------------
+
+def tokenize(sentence):
+    return re.sub(
+        r"[^a-zA-Z0-9\s]",
+        "",
+        sentence.lower()
+    ).split()
+
+tokenized_corpus = []
+
+for sentence in corpus:
+    tokens = ["<START>"] + tokenize(sentence) + ["<END>"]
+    tokenized_corpus.append(tokens)
+
+print("\nTokenized Corpus:\n")
+
+for tokens in tokenized_corpus:
+    print(tokens)
+
+# ---------------------------------------------------
+# Step 3: Generate N-Grams
+# ---------------------------------------------------
+
+def generate_ngrams(tokens, n):
+
+    return [
+        tuple(tokens[i:i+n])
+        for i in range(len(tokens)-n+1)
+    ]
+
+all_tokens = [
+    token
+    for sentence in tokenized_corpus
+    for token in sentence
+]
+
+unigrams = generate_ngrams(all_tokens, 1)
+bigrams = generate_ngrams(all_tokens, 2)
+trigrams = generate_ngrams(all_tokens, 3)
+
+print("\nSample Unigrams:\n", unigrams[:10])
+print("\nSample Bigrams:\n", bigrams[:10])
+print("\nSample Trigrams:\n", trigrams[:10])
+
+# ---------------------------------------------------
+# Step 4: Count Frequencies
+# ---------------------------------------------------
+
+unigram_counts = Counter(unigrams)
+bigram_counts = Counter(bigrams)
+trigram_counts = Counter(trigrams)
+
+print("\nTop Unigram Counts:\n")
+
+for gram, count in unigram_counts.most_common(10):
+    print(f"{gram} --> {count}")
+
+# ---------------------------------------------------
+# Step 5: Compute Bigram Probabilities
+# ---------------------------------------------------
+
+def compute_bigram_probabilities(
+    bigram_counts,
+    unigram_counts
+):
+
+    vocab_size = len(unigram_counts)
+
+    bigram_probs = {}
+
+    for (w1, w2), count in bigram_counts.items():
+
+        w1_count = unigram_counts.get((w1,), 0)
+
+        # Laplace Smoothing
+        bigram_probs[(w1, w2)] = (
+            (count + 1) /
+            (w1_count + vocab_size)
+        )
+
+    return bigram_probs
+
+bigram_probs = compute_bigram_probabilities(
+    bigram_counts,
+    unigram_counts
+)
+
+print("\nBigram Probabilities:\n")
+
+for gram, prob in list(bigram_probs.items())[:10]:
+    print(f"P({gram[1]} | {gram[0]}) = {prob:.4f}")
+
+# ---------------------------------------------------
+# Step 6: Build Bigram Language Model
+# ---------------------------------------------------
+
+def build_bigram_model(tokenized_corpus):
+
+    model = defaultdict(lambda: defaultdict(float))
+    count = defaultdict(int)
+
+    for sentence in tokenized_corpus:
+
+        for w1, w2 in zip(
+            sentence[:-1],
+            sentence[1:]
+        ):
+
+            model[w1][w2] += 1
+            count[w1] += 1
+
+    for w1 in model:
+        for w2 in model[w1]:
+            model[w1][w2] /= count[w1]
+
+    return model
+
+bigram_model = build_bigram_model(tokenized_corpus)
+
+# ---------------------------------------------------
+# Step 7: Sentence Generation
+# ---------------------------------------------------
+
+def generate_sentence(
+    model,
+    start_word="<START>",
+    max_words=15
+):
+
+    sentence = []
+
+    current_word = start_word
+
+    for _ in range(max_words):
+
+        if current_word not in model:
+            break
+
+        next_words = list(model[current_word].keys())
+        probs = list(model[current_word].values())
+
+        current_word = random.choices(
+            next_words,
+            weights=probs
+        )[0]
+
+        if current_word == "<END>":
+            break
+
+        sentence.append(current_word)
+
+    return " ".join(sentence)
+
+print("\nGenerated Sentences:\n")
+
+for i in range(5):
+    print(f"{i+1}. {generate_sentence(bigram_model)}")
+
+# ---------------------------------------------------
+# Step 8: Perplexity
+# ---------------------------------------------------
+
+def calculate_perplexity(
+    test_sentences,
+    unigram_counts,
+    bigram_counts,
+    vocab_size
+):
+
+    log_prob_sum = 0
+    word_count = 0
+
+    for sentence in test_sentences:
+
+        tokens = (
+            ["<START>"] +
+            tokenize(sentence) +
+            ["<END>"]
+        )
+
+        for w1, w2 in zip(tokens[:-1], tokens[1:]):
+
+            bigram_count = bigram_counts.get((w1, w2), 0)
+            unigram_count = unigram_counts.get((w1,), 0)
+
+            prob = (
+                (bigram_count + 1) /
+                (unigram_count + vocab_size)
+            )
+
+            log_prob_sum += math.log2(prob)
+            word_count += 1
+
+    perplexity = 2 ** (-log_prob_sum / word_count)
+
+    return perplexity
+
+vocab_size = len(unigram_counts)
+
+test_sentences = [
+    "I love NLP",
+    "AI is wonderful"
+]
+
+pp = calculate_perplexity(
+    test_sentences,
+    unigram_counts,
+    bigram_counts,
+    vocab_size
+)
+
+print("\nPerplexity:", round(pp, 4))
+
+# ---------------------------------------------------
+# Step 9: Trigram Model
+# ---------------------------------------------------
+
+def build_trigram_model(tokenized_corpus):
+
+    model = defaultdict(lambda: defaultdict(float))
+    count = defaultdict(int)
+
+    for sentence in tokenized_corpus:
+
+        for w1, w2, w3 in zip(
+            sentence[:-2],
+            sentence[1:-1],
+            sentence[2:]
+        ):
+
+            model[(w1, w2)][w3] += 1
+            count[(w1, w2)] += 1
+
+    for context in model:
+        for w3 in model[context]:
+            model[context][w3] /= count[context]
+
+    return model
+
+trigram_model = build_trigram_model(tokenized_corpus)
+
+print("\nTrigram Model Created Successfully!")
+
+# ---------------------------------------------------
+# Step 10: Visualization
+# ---------------------------------------------------
+
+uni_words = [
+    w[0]
+    for w, _ in unigram_counts.most_common(10)
+]
+
+uni_counts = [
+    c
+    for _, c in unigram_counts.most_common(10)
+]
+
+plt.figure(figsize=(10, 5))
+
+plt.bar(uni_words, uni_counts)
+
+plt.title("Top 10 Unigram Frequencies")
+plt.xlabel("Words")
+plt.ylabel("Count")
+
+plt.xticks(rotation=45)
+
+plt.show()

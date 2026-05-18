@@ -1,0 +1,218 @@
+# ==========================================
+# PRACTICAL 05 — WORD EMBEDDINGS
+# ==========================================
+
+# Install gensim
+!pip install gensim --quiet
+
+# Step 1: Import Libraries
+import warnings
+warnings.filterwarnings('ignore')
+
+import numpy as np
+import matplotlib.pyplot as plt
+import matplotlib.cm as cm
+
+from gensim.models import Word2Vec
+from sklearn.manifold import TSNE
+from sklearn.decomposition import PCA
+
+import re
+
+print("Libraries imported successfully!")
+
+# Step 2: Prepare Corpus
+raw_corpus = [
+
+    "the cat sits on the mat",
+    "the dog sits on the mat",
+    "the king rules the kingdom",
+    "the queen rules the kingdom",
+    "machine learning is part of artificial intelligence",
+    "deep learning uses neural networks",
+    "india and china are countries in asia",
+    "mumbai and delhi are cities in india",
+    "apple and mango are sweet fruits"
+]
+
+def tokenize(sentence):
+
+    return re.sub(
+        r"[^a-zA-Z0-9\s]",
+        "",
+        sentence.lower()
+    ).split()
+
+tokenized_corpus = [
+    tokenize(s)
+    for s in raw_corpus
+]
+
+print("\nSample Tokenized Sentences:\n")
+
+for sent in tokenized_corpus[:5]:
+    print(sent)
+
+# Step 3: Train CBOW Model
+cbow_model = Word2Vec(
+    sentences=tokenized_corpus,
+    vector_size=100,
+    window=5,
+    min_count=1,
+    sg=0,
+    epochs=200,
+    seed=42
+)
+
+print("\nCBOW Model trained!")
+
+# Step 4: Train Skip-Gram Model
+skipgram_model = Word2Vec(
+    sentences=tokenized_corpus,
+    vector_size=100,
+    window=5,
+    min_count=1,
+    sg=1,
+    epochs=200,
+    seed=42
+)
+
+print("Skip-gram Model trained!")
+
+# Use CBOW Model
+model = cbow_model
+
+# Step 5: Vocabulary
+vocab = list(model.wv.index_to_key)
+
+print("\nVocabulary:\n")
+print(vocab)
+
+# Step 6: Word Vectors
+print("\nVector for 'king':\n")
+print(model.wv['king'][:10])
+
+# Step 7: Similar Words
+query_words = [
+    'king',
+    'cat',
+    'machine',
+    'india'
+]
+
+print("\nMost Similar Words:\n")
+
+for word in query_words:
+
+    print(f"\n{word}:")
+
+    similar = model.wv.most_similar(word)
+
+    for similar_word, score in similar[:5]:
+        print(f"{similar_word} --> {score:.4f}")
+
+# Step 8: Word Similarity
+word_pairs = [
+
+    ('king', 'queen'),
+    ('cat', 'dog'),
+    ('india', 'china'),
+    ('apple', 'mango')
+]
+
+print("\nWord Similarity:\n")
+
+for w1, w2 in word_pairs:
+
+    similarity = model.wv.similarity(w1, w2)
+
+    print(f"{w1} <-> {w2} = {similarity:.4f}")
+
+# Step 9: Vector Arithmetic
+print("\nVector Arithmetic:\n")
+
+result = model.wv.most_similar(
+    positive=['king', 'woman'],
+    negative=['man'],
+    topn=3
+)
+
+print(result)
+
+# Step 10: PCA Visualization
+words = [
+    'king',
+    'queen',
+    'cat',
+    'dog',
+    'india',
+    'china'
+]
+
+vectors = np.array([
+    model.wv[w]
+    for w in words
+])
+
+pca = PCA(n_components=2)
+
+coords = pca.fit_transform(vectors)
+
+plt.figure(figsize=(8, 6))
+
+for word, (x, y) in zip(words, coords):
+
+    plt.scatter(x, y)
+    plt.text(x+0.01, y+0.01, word)
+
+plt.title("PCA Visualization")
+
+plt.show()
+
+# Step 11: t-SNE Visualization
+tsne = TSNE(
+    n_components=2,
+    random_state=42,
+    perplexity=3
+)
+
+coords = tsne.fit_transform(vectors)
+
+plt.figure(figsize=(8, 6))
+
+for word, (x, y) in zip(words, coords):
+
+    plt.scatter(x, y)
+    plt.text(x+0.01, y+0.01, word)
+
+plt.title("t-SNE Visualization")
+
+plt.show()
+
+# Step 12: Odd-One-Out
+tests = [
+
+    ['cat', 'dog', 'lion', 'king'],
+    ['india', 'china', 'france', 'tiger']
+]
+
+print("\nOdd-One-Out Detection:\n")
+
+for word_list in tests:
+
+    odd = model.wv.doesnt_match(word_list)
+
+    print(word_list)
+    print("Odd one out:", odd)
+    print()
+
+# Step 13: Save and Load Model
+model.save("word2vec_cbow.model")
+
+print("Model Saved!")
+
+loaded_model = Word2Vec.load(
+    "word2vec_cbow.model"
+)
+
+print("Model Loaded Successfully!")

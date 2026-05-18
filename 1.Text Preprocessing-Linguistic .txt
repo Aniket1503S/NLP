@@ -1,0 +1,94 @@
+# ================================
+# PRACTICAL 1: TEXT PREPROCESSING
+# ================================
+
+# Install required libraries
+!pip install nltk
+
+# Import Libraries
+import nltk
+import string
+from collections import Counter
+
+from nltk.tokenize import sent_tokenize, word_tokenize
+from nltk.corpus import stopwords
+from nltk.stem import PorterStemmer, WordNetLemmatizer
+
+# Download required datasets
+nltk.download('punkt')
+nltk.download('stopwords')
+nltk.download('wordnet')
+
+# Input Text
+text = """
+Natural Language Processing is a branch of Artificial Intelligence.
+It helps computers understand human language.
+Students are learning text preprocessing techniques in NLP.
+"""
+
+# Sentence Tokenization
+sentences = sent_tokenize(text)
+
+print("Sentence Tokenization:\n")
+for sentence in sentences:
+    print(sentence)
+
+# Word Tokenization
+words = word_tokenize(text)
+
+print("\nWord Tokenization:\n")
+print(words)
+
+# Convert to Lowercase
+lower_words = [word.lower() for word in words]
+
+print("\nLowercase Words:\n")
+print(lower_words)
+
+# Remove Punctuation
+words_no_punct = [
+    word for word in lower_words
+    if word not in string.punctuation
+]
+
+print("\nAfter Removing Punctuation:\n")
+print(words_no_punct)
+
+# Remove Stopwords
+stop_words = set(stopwords.words('english'))
+
+filtered_words = [
+    word for word in words_no_punct
+    if word not in stop_words
+]
+
+print("\nAfter Removing Stopwords:\n")
+print(filtered_words)
+
+# Stemming
+ps = PorterStemmer()
+
+stemmed_words = [
+    ps.stem(word)
+    for word in filtered_words
+]
+
+print("\nStemmed Words:\n")
+print(stemmed_words)
+
+# Lemmatization
+lemmatizer = WordNetLemmatizer()
+
+lemmatized_words = [
+    lemmatizer.lemmatize(word)
+    for word in filtered_words
+]
+
+print("\nLemmatized Words:\n")
+print(lemmatized_words)
+
+# Frequency Analysis
+frequency = Counter(filtered_words)
+
+print("\nWord Frequency:\n")
+print(frequency)
